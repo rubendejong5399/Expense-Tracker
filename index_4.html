@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uitgaven Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; font-size: 14px; line-height: 1.5; }
+  .topbar { background: #fff; border-bottom: 0.5px solid #e0e0e0; padding: 0 24px; height: 52px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 15px; font-weight: 500; color: #1a1a1a; }
+  .logo span { color: #6b6b6b; font-weight: 400; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+  .setup-banner { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 14px; }
+  .setup-dot { width: 8px; height: 8px; border-radius: 50%; background: #f0a500; flex-shrink: 0; }
+  .setup-dot.green { background: #22c55e; }
+  .setup-text { flex: 1; font-size: 13px; color: #6b6b6b; }
+  .setup-text strong { color: #1a1a1a; display: block; margin-bottom: 2px; }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 10px; padding: 16px; }
+  .stat-label { font-size: 11px; color: #9b9b9b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 500; color: #1a1a1a; }
+  .stat-value.green { color: #16a34a; }
+  .stat-value.red { color: #dc2626; }
+  .main-card { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; overflow: hidden; }
+  .toolbar { padding: 14px 20px; border-bottom: 0.5px solid #e0e0e0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+  input[type="text"], select { height: 34px; border: 0.5px solid #d0d0d0; border-radius: 8px; padding: 0 12px; font-size: 13px; background: #fff; color: #1a1a1a; outline: none; }
+  input[type="text"]:focus, select:focus { border-color: #999; }
+  input[type="text"]::placeholder { color: #aaa; }
+  #search { width: 200px; }
+  button { height: 34px; padding: 0 14px; border: 0.5px solid #d0d0d0; border-radius: 8px; background: #fff; font-size: 13px; color: #1a1a1a; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  button:hover { background: #f5f5f3; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button.primary:hover { background: #333; }
+  button.success { background: #16a34a; color: #fff; border-color: #16a34a; }
+  button.success:hover { background: #15803d; }
+  button.danger { color: #dc2626; border-color: #fca5a5; }
+  button.danger:hover { background: #fef2f2; }
+  button.small { height: 28px; padding: 0 10px; font-size: 12px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .upload-area { border: 1.5px dashed #d0d0d0; border-radius: 10px; padding: 40px 20px; text-align: center; cursor: pointer; margin: 20px; }
+  .upload-area:hover, .upload-area.dragover { border-color: #1a1a1a; }
+  .upload-area .icon { font-size: 28px; margin-bottom: 10px; color: #bbb; }
+  .upload-area h3 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  .upload-area p { font-size: 13px; color: #9b9b9b; }
+  .bank-badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .bank-badge { background: #f5f5f3; border: 0.5px solid #e0e0e0; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #6b6b6b; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th { padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 500; color: #9b9b9b; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 0.5px solid #e0e0e0; background: #fafaf9; }
+  tbody tr { border-bottom: 0.5px solid #f0f0f0; }
+  tbody tr:hover { background: #fafaf9; }
+  tbody tr.selected { background: #f0f7ff; }
+  td { padding: 10px 12px; vertical-align: middle; }
+  .col-check { width: 36px; }
+  .col-date { width: 90px; }
+  .col-desc { width: auto; }
+  .col-account { width: 100px; }
+  .col-cat { width: 200px; }
+  .col-amount { width: 120px; text-align: right; }
+  .col-actions { width: 50px; text-align: right; }
+  .amount-pos { color: #16a34a; font-weight: 500; }
+  .amount-neg { color: #1a1a1a; }
+  .cat-select { height: 28px; font-size: 12px; border-radius: 20px; padding: 0 8px; border: 0.5px solid #d0d0d0; width: 100%; max-width: 190px; }
+  .desc-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .account-badge { display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 500; }
+  .pagination { padding: 12px 20px; border-top: 0.5px solid #e0e0e0; display: flex; align-items: center; justify-content: space-between; }
+  .pagination-info { font-size: 13px; color: #9b9b9b; }
+  .pagination-btns { display: flex; gap: 6px; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 14px; padding: 28px; width: 460px; max-width: 95vw; }
+  .modal h2 { font-size: 17px; font-weight: 500; margin-bottom: 6px; }
+  .modal .modal-sub { font-size: 13px; color: #9b9b9b; margin-bottom: 20px; }
+  .modal label { display: block; font-size: 12px; color: #6b6b6b; margin-bottom: 4px; margin-top: 14px; }
+  .modal input[type="text"] { width: 100%; }
+  .modal-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #1a1a1a; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 13px; z-index: 300; opacity: 0; transition: opacity 0.2s; pointer-events: none; max-width: 360px; }
+  .toast.show { opacity: 1; }
+  .ai-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6b6b6b; }
+  .spinner { width: 12px; height: 12px; border: 1.5px solid #ddd; border-top-color: #666; border-radius: 50%; animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty-state { padding: 60px 20px; text-align: center; color: #9b9b9b; font-size: 13px; }
+  .export-hint { background: #f0fdf4; border: 0.5px solid #bbf7d0; border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; font-size: 13px; color: #166534; display: none; align-items: center; gap: 12px; }
+  .export-hint.show { display: flex; }
+  .cat-color-Entertainments { background: #ede9fe; color: #5b21b6; }
+  .cat-color-MonthlyRecurrent { background: #dbeafe; color: #1e40af; }
+  .cat-color-EducationGadgetsRepairs { background: #fef3c7; color: #92400e; }
+  .cat-color-Transport { background: #e0f2fe; color: #0c4a6e; }
+  .cat-color-HealthWellnessCare { background: #dcfce7; color: #166534; }
+  .cat-color-Cadeaus { background: #fce7f3; color: #9d174d; }
+  .cat-color-FoodDrinks { background: #fef9c3; color: #854d0e; }
+  .cat-color-Vacation { background: #fed7aa; color: #9a3412; }
+  .cat-color-Loon { background: #d1fae5; color: #065f46; }
+  .cat-color-Factuur { background: #cffafe; color: #164e63; }
+  .cat-color-Cash { background: #f0fdf4; color: #14532d; }
+  .cat-color-Tikkie { background: #fef9c3; color: #854d0e; }
+  .cat-color-Overig { background: #f3f4f6; color: #374151; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Uitgaven Tracker <span>— Ruben Privé & Zakelijk</span></div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span class="ai-status" id="aiStatus"></span>
+    <button onclick="openSettings()">⚙ Instellingen</button>
+    <button onclick="exportCSV()" id="exportBtn" disabled>↓ Exporteer CSV</button>
+    <button class="primary" onclick="openSheetsHelp()" id="sheetsBtn" disabled>↑ Naar Google Sheets</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="setup-banner" id="setupBanner">
+    <div class="setup-dot" id="setupDot"></div>
+    <div class="setup-text">
+      <strong id="setupTitle">Configuratie vereist</strong>
+      <span id="setupMsg">Voeg je Anthropic API key toe via Instellingen voor automatische categorisering.</span>
+    </div>
+    <button onclick="openSettings()">Instellen</button>
+  </div>
+
+  <div class="export-hint" id="exportHint">
+    <span style="font-size:20px;">✓</span>
+    <div>
+      <strong style="display:block;margin-bottom:2px;">CSV gedownload</strong>
+      Ga naar je Google Sheet → Bestand → Importeren → Upload → selecteer het gedownloade bestand → kies "Gegevens toevoegen aan huidig blad".
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Totaal uitgaven</div>
+      <div class="stat-value red" id="statUit">€ 0,00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Totaal inkomsten</div>
+      <div class="stat-value green" id="statIn">€ 0,00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Saldo</div>
+      <div class="stat-value" id="statSaldo">€ 0,00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Transacties</div>
+      <div class="stat-value" id="statCount">0</div>
+    </div>
+  </div>
+
+  <div class="main-card">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <input type="text" id="search" placeholder="Zoeken..." oninput="renderTable()">
+        <select id="filterCat" onchange="renderTable()">
+          <option value="">Alle categorieën</option>
+        </select>
+        <select id="filterAccount" onchange="renderTable()">
+          <option value="">Alle rekeningen</option>
+        </select>
+      </div>
+      <button onclick="document.getElementById('fileInput').click()">↑ CSV importeren</button>
+      <button class="danger small" id="deleteSelected" onclick="deleteSelected()" disabled>Verwijder selectie</button>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.txt" multiple style="display:none" onchange="handleFiles(this.files)">
+
+    <div id="uploadArea" class="upload-area" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">↑</div>
+      <h3>CSV-bestanden hier naartoe slepen</h3>
+      <p>Of klik om bestanden te selecteren — meerdere tegelijk mogelijk.</p>
+      <div class="bank-badges">
+        <span class="bank-badge">ING</span>
+        <span class="bank-badge">ABN AMRO</span>
+        <span class="bank-badge">Rabobank</span>
+        <span class="bank-badge">ICS</span>
+        <span class="bank-badge">American Express</span>
+        <span class="bank-badge">Revolut</span>
+      </div>
+    </div>
+
+    <div id="tableWrapper" style="display:none; overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>
+            <th class="col-date">Datum</th>
+            <th class="col-desc">Omschrijving</th>
+            <th class="col-account">Rekening</th>
+            <th class="col-cat">Categorie</th>
+            <th class="col-amount">Bedrag</th>
+            <th class="col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="pagination">
+        <span class="pagination-info" id="pageInfo"></span>
+        <div class="pagination-btns">
+          <button class="small" onclick="changePage(-1)" id="prevBtn">← Vorige</button>
+          <button class="small" onclick="changePage(1)" id="nextBtn">Volgende →</button>
+        </div>
+      </div>
+    </div>
+    <div class="empty-state" id="emptyState" style="display:none;">Geen transacties gevonden die overeenkomen met je filter.</div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>Instellingen</h2>
+    <p class="modal-sub">Alleen de Anthropic API key is verplicht voor automatische categorisering.</p>
+    <label>Anthropic API key</label>
+    <input type="text" id="cfgApiKey" placeholder="sk-ant-api03-...">
+    <p style="font-size:12px;color:#9b9b9b;margin-top:5px;">Aanmaken via <a href="https://console.anthropic.com" target="_blank" style="color:#1a1a1a;">console.anthropic.com</a> → API Keys</p>
+    <label>Google Sheets URL (optioneel — voor snelle navigatie)</label>
+    <input type="text" id="cfgSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+    <div class="modal-btns">
+      <button onclick="closeSettings()">Annuleren</button>
+      <button class="primary" onclick="saveSettings()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sheets help modal -->
+<div class="modal-overlay" id="sheetsModal">
+  <div class="modal">
+    <h2>Exporteren naar Google Sheets</h2>
+    <p class="modal-sub">Volg deze stappen om je transacties in Google Sheets te zetten.</p>
+    <div style="background:#f5f5f3;border-radius:10px;padding:16px;font-size:13px;line-height:2;">
+      <div><strong style="background:#1a1a1a;color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:8px;">1</strong>Klik hieronder op "Download CSV"</div>
+      <div><strong style="background:#1a1a1a;color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:8px;">2</strong>Open je Google Sheet</div>
+      <div><strong style="background:#1a1a1a;color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:8px;">3</strong>Ga naar <strong>Bestand → Importeren</strong></div>
+      <div><strong style="background:#1a1a1a;color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:8px;">4</strong>Kies <strong>Uploaden</strong> → selecteer het CSV bestand</div>
+      <div><strong style="background:#1a1a1a;color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;margin-right:8px;">5</strong>Kies "Gegevens toevoegen aan huidig blad"</div>
+    </div>
+    <div class="modal-btns">
+      <button onclick="closeSheetsHelp()">Sluiten</button>
+      <button onclick="openSheetUrl()" id="openSheetBtn" style="display:none">Sheet openen</button>
+      <button class="success" onclick="downloadAndClose()">↓ Download CSV</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CATEGORIES = ['Entertainments','Monthly Recurrent','Education, Gadgets & Repairs','Transport','Health, Wellness, Care & Sports','Cadeaus','Food & Drinks','Vacation','Loon','Factuur','Cash','Tikkie','Overig'];
+
+let transactions = JSON.parse(localStorage.getItem('txns') || '[]');
+let selected = new Set();
+let currentPage = 1;
+const PAGE_SIZE = 50;
+let cfg = JSON.parse(localStorage.getItem('cfg') || '{}');
+
+function saveTransactions() { localStorage.setItem('txns', JSON.stringify(transactions)); }
+
+function openSettings() {
+  document.getElementById('cfgApiKey').value = cfg.apiKey || '';
+  document.getElementById('cfgSheetUrl').value = cfg.sheetUrl || '';
+  document.getElementById('settingsModal').classList.add('open');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function saveSettings() {
+  cfg.apiKey = document.getElementById('cfgApiKey').value.trim();
+  cfg.sheetUrl = document.getElementById('cfgSheetUrl').value.trim();
+  localStorage.setItem('cfg', JSON.stringify(cfg));
+  closeSettings();
+  checkSetup();
+  toast('Instellingen opgeslagen');
+}
+
+function openSheetsHelp() {
+  const openBtn = document.getElementById('openSheetBtn');
+  openBtn.style.display = cfg.sheetUrl ? 'inline-flex' : 'none';
+  document.getElementById('sheetsModal').classList.add('open');
+}
+function closeSheetsHelp() { document.getElementById('sheetsModal').classList.remove('open'); }
+function openSheetUrl() { if (cfg.sheetUrl) window.open(cfg.sheetUrl, '_blank'); }
+function downloadAndClose() { exportCSV(); closeSheetsHelp(); }
+
+function checkSetup() {
+  const dot = document.getElementById('setupDot');
+  const title = document.getElementById('setupTitle');
+  const msg = document.getElementById('setupMsg');
+  if (cfg.apiKey) {
+    dot.classList.add('green');
+    title.textContent = 'Klaar voor gebruik';
+    msg.textContent = 'Anthropic API key geconfigureerd. Upload een CSV om te beginnen.';
+  } else {
+    dot.classList.remove('green');
+    title.textContent = 'Tip: voeg een API key toe';
+    msg.textContent = 'Zonder API key kun je de app gebruiken, maar worden transacties niet automatisch gecategoriseerd.';
+  }
+}
+
+function detectBank(headers) {
+  const h = headers.join(',').toLowerCase();
+  if (h.includes('af bij') || h.includes('naam / omschrijving')) return 'ING';
+  if (h.includes('transactiedatum') && h.includes('bij/af')) return 'ABN';
+  if (h.includes('iban/bban') || h.includes('naam tegenpartij')) return 'Rabobank';
+  if (h.includes('transactiedatum') && h.includes('omschrijving') && !h.includes('bij/af')) return 'ICS';
+  if (h.includes('card member') || h.includes('date') && h.includes('amount') && h.includes('description')) return 'Amex';
+  if (h.includes('started date') || h.includes('completed date')) return 'Revolut';
+  return 'Onbekend';
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const delimiter = lines[0].includes(';') ? ';' : ',';
+  const headers = lines[0].split(delimiter).map(h => h.replace(/"/g,'').trim());
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = splitCSVLine(lines[i], delimiter);
+    const row = {};
+    headers.forEach((h, idx) => row[h] = (vals[idx] || '').replace(/"/g,'').trim());
+    rows.push(row);
+  }
+  return { headers, rows, bank: detectBank(headers) };
+}
+
+function splitCSVLine(line, delim) {
+  const result = []; let current = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') { inQ = !inQ; }
+    else if (line[i] === delim && !inQ) { result.push(current); current = ''; }
+    else { current += line[i]; }
+  }
+  result.push(current);
+  return result;
+}
+
+function parseAmount(str) {
+  if (!str) return 0;
+  str = str.replace(/[€$£\s]/g,'').replace('.','').replace(',','.');
+  const n = parseFloat(str);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseDate(str) {
+  if (!str) return '';
+  str = str.trim();
+  if (/^\d{8}$/.test(str)) return str.slice(0,4)+'-'+str.slice(4,6)+'-'+str.slice(6,8);
+  if (/^\d{2}-\d{2}-\d{4}$/.test(str)) return str.slice(6)+'-'+str.slice(3,5)+'-'+str.slice(0,2);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0,10);
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) return str.slice(6)+'-'+str.slice(3,5)+'-'+str.slice(0,2);
+  return str;
+}
+
+function extractTransactions(parsed, filename) {
+  const { headers, rows, bank } = parsed;
+  const txns = [];
+  rows.forEach((row, i) => {
+    let date='', desc='', amount=0, account=bank;
+    if (bank === 'ING') {
+      date = parseDate(row['Datum'] || '');
+      desc = row['Naam / Omschrijving'] || row['Omschrijving'] || '';
+      const bedrag = parseAmount(row['Bedrag (EUR)'] || row['Bedrag'] || '0');
+      amount = (row['Af Bij']||'').toLowerCase()==='af' ? -bedrag : bedrag;
+      account = 'ING';
+    } else if (bank === 'ABN') {
+      date = parseDate(row['Transactiedatum'] || row['Datum'] || '');
+      desc = row['Omschrijving'] || row['Naam tegenpartij'] || '';
+      const bedrag = parseAmount(row['Bedrag (EUR)'] || row['Bedrag'] || '0');
+      const bij = (row['Bij/Af']||'').toLowerCase();
+      amount = (bij==='af'||bij==='db') ? -Math.abs(bedrag) : Math.abs(bedrag);
+      account = 'ABN AMRO';
+    } else if (bank === 'Rabobank') {
+      date = parseDate(row['Datum'] || '');
+      desc = row['Naam tegenpartij'] || row['Omschrijving-1'] || '';
+      amount = parseAmount(row['Bedrag'] || '0');
+      account = 'Rabobank';
+    } else if (bank === 'ICS') {
+      date = parseDate(row['Transactiedatum'] || row['Boekdatum'] || '');
+      desc = row['Omschrijving'] || row['Naam'] || '';
+      amount = -parseAmount(row['Bedrag'] || '0');
+      account = 'ICS';
+    } else if (bank === 'Amex') {
+      date = parseDate(row['Date'] || '');
+      desc = row['Description'] || '';
+      amount = -parseAmount(row['Amount'] || '0');
+      account = 'American Express';
+    } else if (bank === 'Revolut') {
+      date = parseDate(row['Started Date'] || row['Completed Date'] || '');
+      desc = row['Description'] || row['Reference'] || '';
+      amount = parseAmount(row['Amount'] || '0');
+      account = 'Revolut';
+    } else {
+      const dk = headers.find(h => /date|datum/i.test(h)) || '';
+      const descK = headers.find(h => /desc|omschrijv|naam/i.test(h)) || '';
+      const amtK = headers.find(h => /amount|bedrag/i.test(h)) || '';
+      date = parseDate(row[dk] || '');
+      desc = row[descK] || '';
+      amount = parseAmount(row[amtK] || '0');
+      account = filename.split('.')[0];
+    }
+    if (!date && !desc) return;
+    txns.push({
+      id: Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2),
+      date, desc: desc.substring(0,100),
+      amount: Math.round(amount*100)/100,
+      account, category: '', synced: false
+    });
+  });
+  return txns;
+}
+
+async function categorizeWithAI(txns) {
+  if (!cfg.apiKey || !txns.length) return;
+  const uncategorized = txns.filter(t => !t.category);
+  if (!uncategorized.length) return;
+  setAIStatus('loading', `${uncategorized.length} transacties categoriseren...`);
+  const batchSize = 30;
+  for (let i = 0; i < uncategorized.length; i += batchSize) {
+    const batch = uncategorized.slice(i, i+batchSize);
+    const list = batch.map((t,idx) => `${idx}: ${t.desc} | ${t.amount>0?'+':''}${t.amount}`).join('\n');
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-api-key':cfg.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({
+          model:'claude-sonnet-4-6', max_tokens:1000,
+          system:`Je bent een Nederlandse financiële assistent. Categoriseer elke transactie met EXACT één van deze categorieën: ${CATEGORIES.join(', ')}. Gebruik Loon/Factuur/Cash/Tikkie alleen voor inkomsten (positief bedrag). Reageer ALLEEN met JSON array: [{"idx":0,"cat":"Categorie"},...]`,
+          messages:[{role:'user',content:`Categoriseer:\n${list}`}]
+        })
+      });
+      const data = await resp.json();
+      const text = data.content?.[0]?.text || '[]';
+      const results = JSON.parse(text.replace(/```json|```/g,'').trim());
+      results.forEach(r => { if (batch[r.idx]) batch[r.idx].category = CATEGORIES.includes(r.cat) ? r.cat : 'Overig'; });
+    } catch(e) { batch.forEach(t => { if (!t.category) t.category = 'Overig'; }); }
+  }
+  setAIStatus('','');
+  saveTransactions(); updateStats(); renderTable(); updateFilters();
+}
+
+function setAIStatus(type, msg) {
+  const el = document.getElementById('aiStatus');
+  el.innerHTML = type ? `<div class="spinner"></div> ${msg}` : '';
+}
+
+async function handleFiles(files) {
+  const newTxns = [];
+  for (const file of files) {
+    const text = await file.text();
+    const parsed = parseCSV(text);
+    const txns = extractTransactions(parsed, file.name);
+    newTxns.push(...txns);
+    toast(`${txns.length} transacties geladen uit ${file.name} (${parsed.bank})`);
+  }
+  const existingKeys = new Set(transactions.map(t => t.date+'|'+t.desc+'|'+t.amount));
+  const unique = newTxns.filter(t => !existingKeys.has(t.date+'|'+t.desc+'|'+t.amount));
+  transactions.unshift(...unique);
+  saveTransactions();
+  document.getElementById('uploadArea').style.display = 'none';
+  document.getElementById('tableWrapper').style.display = 'block';
+  document.getElementById('exportBtn').disabled = false;
+  document.getElementById('sheetsBtn').disabled = false;
+  updateStats(); updateFilters(); renderTable();
+  if (cfg.apiKey) categorizeWithAI(unique);
+  else toast('Tip: voeg een Anthropic API key toe voor automatische categorisering.');
+}
+
+function handleDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('dragover'); handleFiles(e.dataTransfer.files); }
+function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragover'); }
+function handleDragLeave(e) { e.currentTarget.classList.remove('dragover'); }
+
+function exportCSV() {
+  const header = ['Datum','Omschrijving','Rekening','Categorie','Bedrag'];
+  const rows = transactions.map(t => [
+    t.date,
+    '"'+t.desc.replace(/"/g,'""')+'"',
+    t.account,
+    t.category || 'Overig',
+    t.amount.toFixed(2).replace('.',',')
+  ]);
+  const csv = [header, ...rows].map(r => r.join(';')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'transacties_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click(); URL.revokeObjectURL(url);
+  document.getElementById('exportHint').classList.add('show');
+  toast('CSV gedownload');
+}
+
+function getFiltered() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const cat = document.getElementById('filterCat').value;
+  const acc = document.getElementById('filterAccount').value;
+  return transactions.filter(t => {
+    if (search && !t.desc.toLowerCase().includes(search) && !t.account.toLowerCase().includes(search)) return false;
+    if (cat && t.category !== cat) return false;
+    if (acc && t.account !== acc) return false;
+    return true;
+  });
+}
+
+function updateStats() {
+  const uit = transactions.filter(x => x.amount<0).reduce((a,b)=>a+b.amount,0);
+  const inc = transactions.filter(x => x.amount>0).reduce((a,b)=>a+b.amount,0);
+  document.getElementById('statUit').textContent = fmt(uit);
+  document.getElementById('statIn').textContent = fmt(inc);
+  const saldo = inc+uit;
+  const s = document.getElementById('statSaldo');
+  s.textContent = fmt(saldo);
+  s.className = 'stat-value '+(saldo>=0?'green':'red');
+  document.getElementById('statCount').textContent = transactions.length;
+}
+
+function fmt(n) {
+  return '€\u00a0' + Math.abs(n).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2}) + (n<0?' -':'');
+}
+
+function updateFilters() {
+  const cats = [...new Set(transactions.map(t=>t.category).filter(Boolean))].sort();
+  const accs = [...new Set(transactions.map(t=>t.account))].sort();
+  const catSel = document.getElementById('filterCat');
+  const accSel = document.getElementById('filterAccount');
+  const curCat = catSel.value, curAcc = accSel.value;
+  catSel.innerHTML = '<option value="">Alle categorieën</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  accSel.innerHTML = '<option value="">Alle rekeningen</option>'+accs.map(a=>`<option value="${a}">${a}</option>`).join('');
+  catSel.value = curCat; accSel.value = curAcc;
+}
+
+function renderTable() {
+  const filtered = getFiltered();
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total/PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage-1)*PAGE_SIZE;
+  const page = filtered.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('tableBody');
+
+  if (transactions.length === 0) {
+    document.getElementById('uploadArea').style.display = 'block';
+    document.getElementById('tableWrapper').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+    return;
+  }
+  document.getElementById('uploadArea').style.display = 'none';
+  document.getElementById('tableWrapper').style.display = 'block';
+
+  if (page.length === 0) {
+    tbody.innerHTML = '';
+    document.getElementById('emptyState').style.display = 'block';
+  } else {
+    document.getElementById('emptyState').style.display = 'none';
+    const accColors = {'ING':'#ff6200','ABN AMRO':'#009286','Rabobank':'#e2001a','ICS':'#1a1a1a','American Express':'#016fcf','Revolut':'#7b61ff'};
+    tbody.innerHTML = page.map(t => {
+      const sel = selected.has(t.id);
+      const catKey = (t.category||'').replace(/[^a-zA-Z]/g,'');
+      const catOpts = CATEGORIES.map(c=>`<option value="${c}" ${c===t.category?'selected':''}>${c}</option>`).join('');
+      const amtFmt = (t.amount>=0?'+':'')+'€\u00a0'+Math.abs(t.amount).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});
+      const ac = accColors[t.account]||'#888';
+      return `<tr class="${sel?'selected':''}" data-id="${t.id}">
+        <td class="col-check"><input type="checkbox" ${sel?'checked':''} onchange="toggleSelect('${t.id}',this)"></td>
+        <td class="col-date" style="font-size:12px;color:#6b6b6b;">${t.date}</td>
+        <td class="col-desc"><div class="desc-cell">${esc(t.desc)}</div></td>
+        <td class="col-account"><span class="account-badge" style="background:${ac}18;color:${ac};">${t.account}</span></td>
+        <td class="col-cat"><select class="cat-select cat-color-${catKey}" onchange="updateCategory('${t.id}',this.value)">${catOpts}</select></td>
+        <td class="col-amount" style="text-align:right;"><span class="${t.amount>=0?'amount-pos':'amount-neg'}">${amtFmt}</span></td>
+        <td class="col-actions" style="text-align:right;"><button class="small danger" onclick="deleteOne('${t.id}')" title="Verwijder">✕</button></td>
+      </tr>`;
+    }).join('');
+  }
+  document.getElementById('pageInfo').textContent = total > 0 ? `${start+1}–${Math.min(start+PAGE_SIZE,total)} van ${total}` : '';
+  document.getElementById('prevBtn').disabled = currentPage<=1;
+  document.getElementById('nextBtn').disabled = currentPage>=totalPages;
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function updateCategory(id, cat) { const t=transactions.find(x=>x.id===id); if(t){t.category=cat;saveTransactions();updateFilters();} }
+function deleteOne(id) { transactions=transactions.filter(t=>t.id!==id); selected.delete(id); saveTransactions(); updateStats(); updateFilters(); renderTable(); updateDeleteBtn(); }
+function deleteSelected() { transactions=transactions.filter(t=>!selected.has(t.id)); selected.clear(); saveTransactions(); updateStats(); updateFilters(); renderTable(); updateDeleteBtn(); toast('Transacties verwijderd'); }
+function toggleSelect(id, el) { if(el.checked) selected.add(id); else selected.delete(id); updateDeleteBtn(); renderTable(); }
+function toggleSelectAll(el) { getFiltered().forEach(t => el.checked ? selected.add(t.id) : selected.delete(t.id)); updateDeleteBtn(); renderTable(); }
+function updateDeleteBtn() { const btn=document.getElementById('deleteSelected'); btn.disabled=selected.size===0; btn.textContent=selected.size>0?`Verwijder (${selected.size})`:'Verwijder selectie'; }
+function changePage(dir) { currentPage+=dir; renderTable(); }
+function toast(msg) { const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),3500); }
+
+if (transactions.length > 0) {
+  document.getElementById('uploadArea').style.display='none';
+  document.getElementById('tableWrapper').style.display='block';
+  document.getElementById('exportBtn').disabled=false;
+  document.getElementById('sheetsBtn').disabled=false;
+  updateStats(); updateFilters(); renderTable();
+}
+checkSetup();
+</script>
+</body>
+</html>
